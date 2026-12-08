@@ -74,10 +74,12 @@ export default function AppShellContent({ children }: { children: ReactNode }) {
                 onSearchChange={setSearchQuery}
             />
 
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {children}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <main className="flex flex-1 flex-col">
+                    {children}
+                </main>
 
-                <footer className="mt-auto border-t border-slate-200 px-4 py-6 text-center text-xs text-slate-400">
+                <footer className="mt-auto shrink-0 border-t border-slate-200 px-4 py-6 text-center text-xs text-slate-400">
                     © 2026 Scribble. Built for better collaboration · Your ideas, in scribble.
                 </footer>
             </div>

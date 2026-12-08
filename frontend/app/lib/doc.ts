@@ -1,5 +1,5 @@
 import { apiRequest } from "./api";
-import { DashboardResponse, Document, DocumentMemberList, DocumentResponse, DocumentVersionDetailRes, DocumentVersionsList, Roles, SharedDocumentsResponse } from "./types";
+import { DashboardResponse, Document, DocumentInvites, DocumentMemberList, DocumentResponse, DocumentVersionDetailRes, DocumentVersionsList, Roles, SharedDocumentsResponse } from "./types";
 
 type ApiResponse<T> = {
     message: string;
@@ -46,11 +46,39 @@ export async function getDocument( docID: string, token: string ): Promise<Docum
     return response.data;
 }
 
-export async function updateDocument( docID: string, title: string, content: EditorContent, category: string, collabVersion: number, token: string ): Promise<void> {
-    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}`,
+export async function checkpointDocument( docID: string, title: string, content: EditorContent, category: string, collabVersion: number, token: string ): Promise<void> {
+    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/checkpoint`,
         {
             method: "PUT",
             body: JSON.stringify({ title, content, category, collabVersion }),
+        },
+        token,
+    );
+}
+
+export async function updateDocumentMetadata(docID: string, title: string, category: string, token: string): Promise<void> {
+    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/metadata`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ title, category }),
+        },
+        token,
+    );
+}
+
+export async function deleteDocument(docID: string, token: string): Promise<void> {
+    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/`,
+        {
+            method: "DELETE",
+        },
+        token,
+    );
+}
+
+export async function removeSharedDocument(docID: string, token: string): Promise<void> {
+    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/members/me`,
+        {
+            method: "DELETE",
         },
         token,
     );
@@ -114,6 +142,17 @@ export async function inviteMember(docID: string, email: string, role: Roles, to
     );
 }
 
+export async function getDocumentInvitations(docID: string, token: string): Promise<DocumentInvites[]> {
+    const response = await apiRequest<ApiResponse<DocumentInvites[]>>(`/docs/${docID}/invites/`,
+        {
+            method: "GET",
+        },
+        token,
+    );
+
+    return response.data;
+}
+
 export async function getDocumentMemberDetails(docID: string, memberID: string, token: string): Promise<DocumentMemberList> {
     const response = await apiRequest<ApiResponse<DocumentMemberList>>(`/docs/${docID}/members/${memberID}`,
         { method: "GET" },
@@ -143,6 +182,15 @@ export async function updateRole( docID: string, memberID: string, role: Roles, 
                 body: JSON.stringify({ role }),
             },
             token
+    );
+}
+
+export async function removeMember(docID: string, memberID: string, token: string): Promise<void> {
+    await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/members/${memberID}`,
+        {
+            method: "DELETE",
+        },
+        token,
     );
 }
 

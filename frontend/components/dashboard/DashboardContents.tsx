@@ -12,12 +12,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { DashboardContentProps } from "@/app/lib/props";
-import AllInvitationsDialog from "./AllInvitationsDialog";
+import AllInvitationsDialog from "../dialogs/AllInvitationsDialog";
 import { PendingInvite } from "@/app/lib/types";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { acceptInvite, createDocument, declineInvite } from "@/app/lib/doc";
 import { ApiError } from "@/app/lib/apiUtils";
 import { getRoleStyle } from "@/app/lib/utils";
+import EmptyState from "@/components/common/EmptyState";
+import { getErrorMessage } from "@/app/lib/error";
 
 export default function DashboardContent({
     documents,
@@ -36,7 +38,7 @@ export default function DashboardContent({
     const [selectedAction, setSelectedAction] = useState<"accept" | "decline" | null>(null);
     const [processingInviteID, setProcessingInviteID] = useState<string | null>(null);
 
-    async function handleCreateDocument() {
+    const handleCreateDocument = async () => {
         if (!token || isCreating) return;
 
         try {
@@ -50,11 +52,11 @@ export default function DashboardContent({
             toast.success("Document created successfully!");
             router.push(`/documents/${doc.docID}`);
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to create document.");
+            toast.error(getErrorMessage(error, "Failed to create document."));
         } finally {
             setIsCreating(false);
         }
-    }
+    };
 
     function requestInviteAction( invite: PendingInvite, action: "accept" | "decline" ) {
         setSelectedInvite(invite);
@@ -178,19 +180,15 @@ export default function DashboardContent({
             {/* Main dashboard columns */}
             <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
                 <div className="space-y-6 xl:col-span-2">
-                    {/* Recent documents */}
                     <div id="my-documents" className="scroll-mt-24">
                         <RecentDocuments
                             documents={recentDocuments}
                             searchQuery={searchQuery}
+                            onCreateDocument={handleCreateDocument}
                         />
                     </div>
 
-                    {/* Shared documents */}
-                    <Card
-                        id="shared"
-                        className="gap-0 rounded-2xl border-slate-200 py-0 shadow-sm"
-                    >
+                    <Card id="shared" className="gap-0 rounded-2xl border-slate-200 py-0 shadow-sm">
                         <CardHeader className="flex flex-row items-center justify-between gap-3 px-5 pt-5">
                            <div>
                                 <CardTitle className="text-base font-bold text-slate-900">
@@ -233,14 +231,12 @@ export default function DashboardContent({
                                     ))}
                                 </div>
                             ) : (
-                                <div className="rounded-xl bg-slate-50 p-6 text-center">
-                                    <p className="text-sm font-medium text-slate-700">
-                                        No shared documents yet
-                                    </p>
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Documents shared with you will appear here.
-                                    </p>
-                                </div>
+                                <EmptyState
+                                    variant="compact"
+                                    icon={Users}
+                                    title="No shared documents yet"
+                                    message="Documents shared with you will appear here."
+                                />
                             )}
                             <div className="mt-4 flex justify-center">
                                 <Link
@@ -343,15 +339,12 @@ export default function DashboardContent({
                                     )}
                                 </div>
                             ) : (
-                                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
-                                    <p className="text-sm font-medium text-slate-700">
-                                        You're all caught up!
-                                    </p>
-
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        New invitations will appear here.
-                                    </p>
-                                </div>
+                                <EmptyState
+                                    variant="compact"
+                                    icon={Mail}
+                                    title="You're all caught up!"
+                                    message="New invitations will appear here."
+                                />
                             )}
                         </CardContent>
                     </Card>

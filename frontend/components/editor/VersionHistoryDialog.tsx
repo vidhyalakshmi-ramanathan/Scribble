@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { History, RotateCcw, Clock, FileText, X, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { History, RotateCcw, Clock, FileText, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,12 +10,17 @@ import { DocumentVersionDetailRes, DocumentVersionsList } from "@/app/lib/types"
 import { VersionHistoryDialogProps } from "@/app/lib/props";
 import VersionContentPreview from "./VersionContentPreview";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { getErrorMessage } from "@/app/lib/error";
+import EmptyState from "../common/EmptyState";
+import ErrorState from "../common/ErrorState";
+import LoadingState from "../common/LoadingState";
 
 export default function VersionHistoryDialog({
     docID,
     token,
     collabVersion,
     open,
+    readOnly,
     onOpenChange,
     onRestored,
 }: VersionHistoryDialogProps) {
@@ -25,16 +30,23 @@ export default function VersionHistoryDialog({
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+    const [versionsError, setVersionsError] = useState<string | null>(null);
+    const [previewError, setPreviewError] = useState<string | null>(null);
+    const versionsRequestID = useRef(0);
     const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
     const previewRequestID = useRef(0);
 
-    const fetchVersionDetail = async (version: number) => {
+    const fetchVersionDetail = useCallback(async (version: number) => {
         const requestID = ++previewRequestID.current;
 
         setIsPreviewLoading(true);
         setSelectedVersionDetail(null);
+        setPreviewError(null);
 
         try {
+            if (!token) {
+                throw new Error("Authentication required. Please log in again.");
+            }
             const data = await getVersion(docID, version, token);
 
             if (requestID === previewRequestID.current) {
@@ -42,68 +54,67 @@ export default function VersionHistoryDialog({
             }
         } catch (error) {
             if (requestID === previewRequestID.current) {
-                toast.error(error instanceof Error ? error.message : "Failed to load version preview.");
+                setPreviewError(getErrorMessage(error, "Failed to load version preview."));
             }
         } finally {
             if (requestID === previewRequestID.current) {
                 setIsPreviewLoading(false);
             }
         }
-    };
+    }, [docID, token]);
 
-    useEffect(() => {
-        if (!open) return;
+    const fetchVersions = useCallback(async () => {
+        previewRequestID.current++;
+        const requestID = ++versionsRequestID.current;
 
-        let cancelled = false;
-
-        async function loadVersions() {
-            setIsLoading(true);
+        if (!token) {
             setVersions([]);
-            setSelectedVersion(null);
-            setSelectedVersionDetail(null);
-
-            try {
-                const data = await getVersions(docID, token);
-
-                if (cancelled) return;
-
-                const sortedVersions = [...(data ?? [])].sort(
-                    (a, b) => b.version - a.version
-                );
-
-                setVersions(sortedVersions);
-
-                if (sortedVersions.length > 0) {
-                    const latestVersion = sortedVersions[0].version;
-
-                    setSelectedVersion(latestVersion);
-                    await fetchVersionDetail(latestVersion);
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    toast.error(error instanceof Error ? error.message : "Failed to load version history.");
-                }
-            } finally {
-                if (!cancelled) {
-                    setIsLoading(false);
-                }
-            }
+            setVersionsError("Authentication required. Please log in again.");
+            setIsLoading(false);
+            return;
         }
 
-        loadVersions();
+        setIsLoading(true);
+        setVersionsError(null);
+        setVersions([]);
+        setSelectedVersion(null);
+        setSelectedVersionDetail(null);
+        setPreviewError(null);
 
-        return () => {
-            cancelled = true;
-            previewRequestID.current++;
-        };
-    }, [open, docID, token]);
+        try {
+            const data = await getVersions(docID, token);
+
+            if (requestID !== versionsRequestID.current) return;
+
+            const sortedVersions = [...(data ?? [])].sort(
+                (a, b) => b.version - a.version
+            );
+
+            setVersions(sortedVersions);
+
+            if (sortedVersions.length > 0) {
+                const latestVersion = sortedVersions[0].version;
+
+                setSelectedVersion(latestVersion);
+                await fetchVersionDetail(latestVersion);
+            }
+        } catch (error) {
+            if (requestID === versionsRequestID.current) {
+                setVersionsError(getErrorMessage(error, "Failed to load version history."));
+            }
+        } finally {
+            if (requestID === versionsRequestID.current) {
+                setIsLoading(false);
+            }
+        }
+    }, [docID, token, fetchVersionDetail]);
 
     const selectedVersionItem = versions.find(
         (version) => version.version === selectedVersion
     );
 
     const handleRestore = async () => {
-        if (selectedVersion === null || restoringVersion !== null) return;
+        if (!token || readOnly || selectedVersion === null || restoringVersion !== null) return;
 
         const version = selectedVersion;
         setRestoringVersion(version);
@@ -117,11 +128,22 @@ export default function VersionHistoryDialog({
             toast.success(`Restored version ${version}.`);
             onOpenChange(false);
         } catch (err) {
-            toast.error(err instanceof Error ? `Failed to restore version: ${err.message}` : "Failed to restore version.");
+            toast.error(getErrorMessage(err, "Failed to restore version."));
         } finally {
             setRestoringVersion(null);
         }
     };
+
+    useEffect(() => {
+        if (!open) return;
+
+        fetchVersions();
+
+        return () => {
+            versionsRequestID.current++;
+            previewRequestID.current++;
+        };
+    }, [open, fetchVersions]);
 
     return (
         <>
@@ -172,19 +194,20 @@ export default function VersionHistoryDialog({
 
                         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
                             {isLoading ? (
-                                <p className="px-3 py-6 text-sm text-slate-500">
-                                    Loading versions...
-                                </p>
+                                <LoadingState message="Loading versions..." />
+                            ) : versionsError ? (
+                                <ErrorState
+                                    title="Unable to load version history"
+                                    message={versionsError}
+                                    onRetry={fetchVersions}
+                                />
                             ) : versions.length === 0 ? (
-                                <div className="px-3 py-6">
-                                    <History className="mb-3 h-8 w-8 text-slate-400" />
-                                    <p className="text-sm font-medium">
-                                        No saved versions yet
-                                    </p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                                        Click Save Version in your editor to create your first snapshot.
-                                    </p>
-                                </div>
+                                <EmptyState
+                                    title="No saved versions yet"
+                                    message="Click Save Version in your editor to create your first snapshot."
+                                    icon={History}
+                                    variant="compact"
+                                />
                             ) : (
                                 <div className="relative space-y-1">
                                     <div className="absolute bottom-5 left-[23px] top-5 w-px bg-slate-200 dark:bg-slate-700" />
@@ -265,15 +288,17 @@ export default function VersionHistoryDialog({
                                             </>
                                         ) : null}
                                     </div>
-                                    <Button
-                                        type="button"
-                                        onClick={() => setShowRestoreConfirm(true)}
-                                        disabled={restoringVersion !== null || isPreviewLoading}
-                                        className="shrink-0"
-                                    >
-                                        <RotateCcw className="mr-2 h-5 w-5" />
-                                        Restore this version
-                                    </Button>
+                                    {!readOnly && (
+                                        <Button
+                                            type="button"
+                                            onClick={() => setShowRestoreConfirm(true)}
+                                            disabled={restoringVersion !== null || isPreviewLoading}
+                                            className="shrink-0"
+                                        >
+                                            <RotateCcw className="mr-2 h-5 w-5" />
+                                            Restore this version
+                                        </Button>
+                                    )}
                                 </div>
 
                                 <div className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-6 dark:bg-slate-950 sm:px-8 sm:py-8">
@@ -283,20 +308,28 @@ export default function VersionHistoryDialog({
                                             Read-only preview
                                         </div>
                                         {isPreviewLoading ? (
-                                            <div className="flex items-center justify-center py-12">
-                                                <Loader2 className="h-5 w-5 animate-spin" />
-                                                <span className="ml-2 text-sm text-muted-foreground">
-                                                    Loading preview...
-                                                </span>
-                                            </div>
+                                             <LoadingState message="Loading preview..." />
+                                        ) : previewError ? (
+                                            <ErrorState
+                                                title="Unable to load preview"
+                                                message={previewError}
+                                                onRetry={() => {
+                                                    if (selectedVersion !== null) {
+                                                        fetchVersionDetail(selectedVersion);
+                                                    }
+                                                }}
+                                            />
                                         ) : selectedVersionDetail?.content ? (
                                             <VersionContentPreview
                                                 content={selectedVersionDetail.content}
                                             />
                                         ) : (
-                                            <p className="text-sm italic text-slate-400">
-                                                This version has no content.
-                                            </p>
+                                            <EmptyState
+                                                title="No content available"
+                                                message="This version doesn't contain any document content."
+                                                icon={FileText}
+                                                variant="compact"
+                                            />
                                         )}
                                     </article>
                                 </div>

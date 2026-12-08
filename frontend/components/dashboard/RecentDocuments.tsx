@@ -1,18 +1,22 @@
 "use client";
 
-import { FileText, Clock3, ArrowRight } from "lucide-react";
+import { FileText, Clock3, ArrowRight, FilePlus, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import AvatarGroup from "../common/AvatarGroup";
 import { formatRelativeTime } from "@/app/lib/utils";
 import { RecentDocumentsProps } from "@/app/lib/props";
 import { useAuth } from "@/app/lib/authContext";
+import EmptyState from "../common/EmptyState";
 
-export default function RecentDocuments({ documents, searchQuery }: RecentDocumentsProps) {
+export default function RecentDocuments({ documents, searchQuery, onCreateDocument }: RecentDocumentsProps) {
     const { user } = useAuth();
     const filteredDocuments = documents.filter((doc) =>
         doc.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
     );
+    const hasSearch = searchQuery.trim().length > 0;
+    const isEmpty = filteredDocuments.length === 0;
+    const isSearchEmpty = hasSearch && documents.length > 0;
 
     return (
         <Card
@@ -31,7 +35,16 @@ export default function RecentDocuments({ documents, searchQuery }: RecentDocume
         </CardHeader>
 
         <CardContent className="p-0">
-            {filteredDocuments.length > 0 ? (
+            {isEmpty ? (
+                <EmptyState
+                    variant="compact"
+                    icon={isSearchEmpty ? Search : FilePlus}
+                    title={isSearchEmpty ? "No matching documents" : "No documents yet"}
+                    message={isSearchEmpty ? "Try another search term." : "Your recently edited documents will appear here."}
+                    actionLabel={!isSearchEmpty ? "Create document" : undefined}
+                    onAction={!isSearchEmpty ? onCreateDocument : undefined}
+                />
+            ) : (
                 <div className="divide-y divide-slate-100">
                     {filteredDocuments.map((doc) => (
                         <Link href={`/documents/${doc.documentID}?from=dashboard`} key={doc.documentID} className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50 sm:gap-4">
@@ -63,22 +76,6 @@ export default function RecentDocuments({ documents, searchQuery }: RecentDocume
                             </div>
                         </Link>
                     ))}
-                </div>
-            ) : (
-                <div className="flex flex-col items-center px-5 py-12 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                        <FileText size={23} />
-                    </div>
-
-                    <h3 className="mt-4 text-sm font-semibold text-slate-800">
-                        No documents found.
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                        {searchQuery.trim()
-                            ? "Try another search term."
-                            : "Your recently edited documents will appear here."}
-                    </p>
                 </div>
             )}
 

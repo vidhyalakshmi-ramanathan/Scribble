@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import type { LoginResult, User } from "./auth";
 import { setUnauthorizedHandler } from "./apiUtils";
+import { useRouter } from "next/navigation";
 
 type AuthContextType = {
     user: User | null;
@@ -22,13 +23,27 @@ type StoredSession = {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+    const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
     const [token, setToken] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
+    const logout = useCallback(() => {
+        try {
+            sessionStorage.removeItem(SESSION_KEY);
+        } catch {
+            // The in-memory session is still cleared when storage is unavailable.
+        } finally {
+            setUser(null);
+            setToken(null);
+            router.replace("/login");
+        }
+    }, [router]);
+
     useEffect(() => {
         setUnauthorizedHandler(logout);
-    }, []);
+        return () => setUnauthorizedHandler(null);
+    }, [logout]);
 
     useEffect(() => {
         try {
@@ -62,12 +77,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(result.user);
         setToken(result.token);
     }
-    function logout() {
-        sessionStorage.removeItem(SESSION_KEY);
-        setUser(null);
-        setToken(null);
-    }
-
     return (
         <AuthContext.Provider
             value={{ user, token, isLoading, loginSession, logout }}

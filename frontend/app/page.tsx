@@ -6,6 +6,9 @@ import { useAppShell } from "@/components/layouts/AppShellContent";
 import { useAuth } from "./lib/authContext";
 import { DashboardResponse } from "./lib/types";
 import { getDashboard } from "./lib/doc";
+import ErrorState from "@/components/common/ErrorState";
+import LoadingState from "@/components/common/LoadingState";
+import { getErrorMessage } from "./lib/error";
 
 export default function Home() {
     const {searchQuery} = useAppShell();
@@ -24,11 +27,7 @@ export default function Home() {
             setError(null);
             return true;
         } catch (err) {
-            const message = err instanceof Error
-                ? err.message
-                : "Failed to refresh dashboard.";
-
-            setError(message);
+            setError(getErrorMessage(err, "Failed to refresh dashboard."));
             return false;
         }
     }, [token]);
@@ -50,11 +49,7 @@ export default function Home() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load dashboard."
-                    );
+                    setError(getErrorMessage(err, "Failed to load dashboard."));
                 }
             } finally {
                 if (!cancelled) {
@@ -70,25 +65,22 @@ export default function Home() {
         };
     }, [token]);
 
-    const filteredDocuments = (dashboard?.myDocuments ?? []).filter((doc) =>
-        doc.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
-    );
-
     if (!token) return null;
 
     if (isLoading) {
-        return (
-            <div className="flex min-h-[60vh] items-center justify-center">
-                Loading dashboard...
-            </div>
-        );
+        return <LoadingState message="Loading dashboard..." />;
     }
 
     if (error && !dashboard) {
         return (
-            <div className="py-10 text-center text-destructive">
-                {error}
-            </div>
+            <ErrorState
+                message={error}
+                onRetry={async () => {
+                    setIsLoading(true);
+                    await refreshDashboard();
+                    setIsLoading(false);
+                }}
+            />
         );
     }
 
@@ -96,7 +88,7 @@ export default function Home() {
   
     return (
         <DashboardContent
-            documents={filteredDocuments}
+            documents={dashboard.myDocuments}
             searchQuery={searchQuery}
             recentDocuments={dashboard.recentDocuments}
             sharedDocuments={dashboard.sharedDocuments}

@@ -8,21 +8,27 @@ export default function UserAvatar({
     name,
     isOwner = false,
     isYou = false,
+    color,
+    tooltipText,
 }: UserAvatarProps) {
-    const tooltip = isYou
-        ? isOwner
-            ? "You (Owner)"
-            : "You"
-        : isOwner
-            ? "Owner"
-            : name;
-
+    const tooltip = tooltipText ?? (
+        isYou
+            ? isOwner
+                ? "You (Owner)"
+                : "You"
+            : isOwner
+                ? "Owner"
+                : name
+    );
     return (
         <Tooltip>
             <TooltipTrigger>
                 <Avatar className="h-8 w-8 border-2 border-white">
                     <AvatarFallback
-                        className={`text-xs font-semibold ${getAvatarColor(userID)}`}
+                        className={`text-xs font-semibold text-white ${
+                            color ? "" : getAvatarColor(userID)
+                        }`}
+                        style={color ? { backgroundColor: color } : undefined}
                     >
                         {getInitials(name)}
                     </AvatarFallback>

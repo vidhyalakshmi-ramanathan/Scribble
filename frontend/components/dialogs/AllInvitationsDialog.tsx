@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AllInvitationsDialogProps } from "@/app/lib/props";
 import { formatExpiryDate } from "@/app/lib/utils";
+import EmptyState from "../common/EmptyState";
 
 export default function AllInvitationsDialog({
     open,
@@ -21,6 +22,7 @@ export default function AllInvitationsDialog({
         }
         onOpenChange(nextOpen);
     }
+
     return (
         <Dialog open={open} onOpenChange={handleDialogChange}>
             <DialogContent
@@ -82,8 +84,6 @@ export default function AllInvitationsDialog({
                     {invitations.length > 0 ? (
                         <div className="space-y-3">
                             {invitations.map((invite) => {
-                                const isProcessing = processingInviteID === invite.invitationID;
-
                                 return (
                                     <div
                                         key={invite.invitationID}
@@ -98,16 +98,12 @@ export default function AllInvitationsDialog({
                                                 <h4 className="truncate text-sm font-semibold text-slate-800">
                                                     {invite.title}
                                                 </h4>
-
                                                 <p className="mt-1 text-xs text-muted-foreground">
                                                     Invited by {invite.inviterName}
                                                 </p>
                                             </div>
 
-                                            <Badge
-                                                variant="secondary"
-                                                className="shrink-0"
-                                            >
+                                            <Badge variant="secondary" className="shrink-0">
                                                 {invite.role}
                                             </Badge>
                                         </div>
@@ -151,19 +147,12 @@ export default function AllInvitationsDialog({
                             })}
                         </div>
                     ) : (
-                        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 px-5 py-12 text-center">
-                            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-                                <Inbox className="h-7 w-7" />
-                            </div>
-
-                            <h3 className="mt-4 text-sm font-semibold text-slate-800">
-                                You're all caught up!
-                            </h3>
-
-                            <p className="mt-1 max-w-[260px] text-xs leading-5 text-muted-foreground">
-                                You don't have any pending invitations right now. New invitations will appear here.
-                            </p>
-                        </div>
+                        <EmptyState
+                            variant="compact"
+                            icon={Inbox}
+                            title="You're all caught up!"
+                            message="You don't have any pending invitations right now. New invitations will appear here."
+                        />
                     )}
                 </div>
 
@@ -172,7 +161,8 @@ export default function AllInvitationsDialog({
                         <p className="text-xs text-muted-foreground">
                             {invitations.length === 1
                                 ? "1 invitation waiting for you"
-                                : `${invitations.length} invitations waiting for you`}
+                                : `${invitations.length} invitations waiting for you`
+                            }
                         </p>
                         <Button
                             type="button"

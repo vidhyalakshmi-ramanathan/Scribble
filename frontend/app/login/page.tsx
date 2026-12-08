@@ -9,6 +9,7 @@ import { useAuth } from "../lib/authContext";
 import FormField from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { getErrorMessage } from "../lib/error";
 
 export default function LoginPage() {
     const router = useRouter();
@@ -65,8 +66,7 @@ export default function LoginPage() {
             router.replace("/");
         }
         catch (err) {
-            const message = err instanceof Error ? err.message : "Unable to log in.";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Unable to log in."));
         }
         finally {
             setLoading(false);

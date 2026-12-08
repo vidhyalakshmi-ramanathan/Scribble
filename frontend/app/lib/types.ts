@@ -13,6 +13,12 @@ export type EditorNode = {
 
 export type DocumentContent = EditorNode;
 
+export type CollaboratorPresence = {
+    userID: string;
+    name: string;
+    color: string;
+};
+
 export type Document = {
     documentID: string;
     title: string;
@@ -131,6 +137,33 @@ export enum Roles {
 	VIEWER = 'viewer',
 }
 
+export enum Invites {
+	PENDING = 'pending',
+    EXPIRED = 'expired',
+	ACCEPTED = 'accepted',
+	REJECTED = 'rejected',
+}
+
+export enum MembershipStatus {
+    NOT_MEMBER = "not_member",
+	LEFT = "left",
+    PENDING = "pending",
+    ACTIVE = "active",
+}
+
 export interface SharedDocumentsResponse {
     sharedDocuments: SharedDocument[];
+}
+
+export interface DocumentInvites {
+    id: string;
+    documentID: string;
+    invitedEmail: string;
+    role: Roles;
+    invitedBy: string;
+    inviterName: string;
+    status: Invites;
+    membershipStatus: MembershipStatus;
+    expiresAt: string;
+    createdAt: string;
 }

@@ -1,4 +1,4 @@
-import { ApiError } from "./apiUtils";
+import { ApiError, handleUnauthorized } from "./apiUtils";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -26,7 +26,7 @@ export async function apiRequest<T>(
 
     if (!response.ok) {
         if (response.status === 401) {
-            unauthorizedHandler?.();
+            handleUnauthorized();
         }
 
         throw new ApiError(
@@ -37,8 +37,4 @@ export async function apiRequest<T>(
 }
 
     return result as T;
-}
-
-function unauthorizedHandler() {
-    throw new Error("Function not implemented.");
 }

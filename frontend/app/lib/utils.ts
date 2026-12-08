@@ -1,4 +1,4 @@
-import { Roles } from "./types";
+import { Invites, Roles } from "./types";
 
 export function formatRelativeTime(dateString: string): string {
     const date = new Date(dateString);
@@ -62,14 +62,25 @@ export function getRoleStyle(roles: Roles): string {
     }
 };
 
+export const hasPermission = (
+    permission: keyof typeof permissions,
+    role: Roles
+) => {
+    return permissions[permission].includes(role);
+};
+
 const permissions = {
     canCreatePage: ["OWNER", "ADMIN", "EDITOR"],
     canEditPage: ["OWNER", "ADMIN", "EDITOR"],
-    canDeletePage: ["OWNER", "ADMIN"],
+    canDeletePage: ["OWNER"],
     canViewPage: ["OWNER", "ADMIN", "EDITOR", "VIEWER"],
+    canViewMembers: ["OWNER", "ADMIN", "EDITOR", "VIEWER"],
+
     canOpenShareDialog: ["OWNER", "ADMIN", "EDITOR", "VIEWER"],
     canInviteMembers: ["OWNER", "ADMIN"],
     canChangeRole: ["OWNER", "ADMIN"],
+
+    canRemoveMember: ["OWNER", "ADMIN"],
 };
 
 export function formatExpiryDate(date: string) {
@@ -85,3 +96,14 @@ export function formatExpiryDate(date: string) {
         year: "numeric",
     })}`;
 }
+
+export const statusStyles: Record<Invites, string> = {
+    [Invites.PENDING]:
+        "bg-amber-500/10 text-amber-600 border-amber-500/20",
+    [Invites.ACCEPTED]:
+        "border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    [Invites.REJECTED]:
+        "bg-red-500/10 text-red-600 border-red-500/20",
+    [Invites.EXPIRED]:
+        "bg-slate-500/10 text-slate-500 border-slate-500/20",
+};

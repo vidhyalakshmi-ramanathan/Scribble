@@ -9,6 +9,7 @@ import { signup } from "../lib/auth";
 import FormField from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { getErrorMessage } from "../lib/error";
 
 export default function SignupPage() {
     const router = useRouter();
@@ -64,8 +65,7 @@ export default function SignupPage() {
             router.push("/login");
         }
         catch (err) {
-            const message = err instanceof Error ? err.message : "Unable to create your account.";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Unable to create your account."));
         }
         finally {
             setLoading(false);
