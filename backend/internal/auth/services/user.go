@@ -3,6 +3,7 @@ package services
 import (
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/auth/entities"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/auth/entities/packets"
@@ -31,6 +32,7 @@ func (s *userService) SignUpUser(user *entities.User) error {
 			Message: "username or email or password cannot be empty",
 		}
 	}
+	user.Email = strings.ToLower(strings.TrimSpace(user.Email))
 	exists, err := s.model.Exists(user.Email)
 	if err != nil {
 		return err

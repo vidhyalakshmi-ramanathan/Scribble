@@ -17,3 +17,12 @@ const (
 	InviteAccepted Invites = "accepted"
 	InviteRejected Invites = "rejected"
 )
+
+type MembershipStatus string
+
+const (
+	NotMember MembershipStatus = "not_member"
+	Left      MembershipStatus = "left"
+	Pending   MembershipStatus = "pending"
+	Active    MembershipStatus = "active"
+)

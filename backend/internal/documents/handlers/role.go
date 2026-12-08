@@ -125,6 +125,27 @@ func (h *RoleHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *RoleHandler) LeaveDocument(w http.ResponseWriter, r *http.Request) {
+	docID := chi.URLParam(r, "docID")
+	if docID == "" {
+		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		return
+	}
+	claims, ok := middleware.GetClaims(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	err := h.service.LeaveDocument(claims.UserID, docID)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, dto.APIResponse{
+		Message: "Document removed from your workspace successfully!",
+	})
+}
+
 func (h *RoleHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	documentID := chi.URLParam(r, "docID")
 	if documentID == "" {
@@ -153,7 +174,7 @@ func (h *RoleHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *RoleHandler) GetSentInvites(w http.ResponseWriter, r *http.Request) {
+func (h *RoleHandler) GetDocumentInvitations(w http.ResponseWriter, r *http.Request) {
 	documentID := chi.URLParam(r, "docID")
 	if documentID == "" {
 		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
@@ -165,7 +186,7 @@ func (h *RoleHandler) GetSentInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	invites, err := h.service.GetSentInvites(claims.UserID, documentID)
+	invites, err := h.service.GetDocumentInvitations(claims.UserID, documentID)
 	if err != nil {
 		response.Error(w, err)
 		return

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -22,13 +23,14 @@ type DocumentService interface {
 	CreateDoc(userID string, document *entities.Documents) (string, error)
 	GetDocByID(userID, documentID string) (*dto.DocumentDetails, error)
 	GetMyAllDocs(userID string) ([]dto.DocumentResponse, error)
-	UpdateDoc(userID string, document *entities.Documents) (*entities.Documents, error)
+	CheckpointContent(userID string, document *entities.Documents) error
+	UpdateDocumentMetadata(userID, documentID, title, category string) error
 	DeleteDoc(userID, documentID string) error
 	CheckEditPermission(userID, docID string) (*entities.Documents, error)
 	ApplyCollaborativeEdit(document *entities.Documents, baseVersion int) error
 	GetVersion(userID, documentID string, version int) (versionDetail *dto.VersionDetailRes, err error)
 	GetVersions(userID, documentID string) (versions []dto.VersionsList, err error)
-	RestoreVersion(userID, documentID string, version, expectedCollabVersion int) (*entities.Documents, error)
+	RestoreVersion(userID, documentID string, version, expectedCollabVersion int) error
 	SaveVersion(userID, documentID string) error
 	CheckAccess(userID, docID string) (*entities.Documents, error)
 }
@@ -147,15 +149,15 @@ func (s *documentService) GetMyAllDocs(userID string) ([]dto.DocumentResponse, e
 	return result, nil
 }
 
-// UpdateDoc When AutoSave
-func (s *documentService) UpdateDoc(userID string, document *entities.Documents) (*entities.Documents, error) {
+// CheckpointContent stores a ProseMirror JSON projection for REST reads and version snapshots.
+func (s *documentService) CheckpointContent(userID string, document *entities.Documents) error {
 	if strings.TrimSpace(document.Title) == "" {
-		return nil, &response.ValidationError{
+		return &response.ValidationError{
 			Message: "title cannot be empty",
 		}
 	}
 	if len(document.Content) == 0 || !json.Valid(document.Content) {
-		return nil, &response.ValidationError{
+		return &response.ValidationError{
 			Message: "content must be valid JSON",
 		}
 	}
@@ -163,7 +165,7 @@ func (s *documentService) UpdateDoc(userID string, document *entities.Documents)
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(document.Content, &content); err != nil || content.Type != "doc" {
-		return nil, &response.ValidationError{
+		return &response.ValidationError{
 			Message: "content must be a valid ProseMirror document",
 		}
 	}
@@ -171,11 +173,11 @@ func (s *documentService) UpdateDoc(userID string, document *entities.Documents)
 
 	oldDocument, err := s.CheckEditPermission(userID, document.DocumentID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// Reject a request based on an outdated document revision
 	if oldDocument.CollabVersion != expectedCollabVersion {
-		return nil, response.ErrVersionConflict
+		return response.ErrVersionConflict
 	}
 
 	oldDocument.Title = document.Title
@@ -183,15 +185,25 @@ func (s *documentService) UpdateDoc(userID string, document *entities.Documents)
 	oldDocument.Category = document.Category
 	oldDocument.UpdatedBy = userID
 
-	updated, err := s.model.UpdateDocWithVersion(oldDocument, expectedCollabVersion)
+	updated, err := s.model.CheckpointContent(oldDocument, expectedCollabVersion)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !updated {
-		return nil, response.ErrVersionConflict
+		return response.ErrVersionConflict
 	}
 	oldDocument.CollabVersion++
-	return oldDocument, nil
+	return nil
+}
+
+func (s *documentService) UpdateDocumentMetadata(userID, documentID, title, category string) error {
+	if strings.TrimSpace(title) == "" {
+		return &response.ValidationError{Message: "title cannot be empty"}
+	}
+	if _, err := s.CheckEditPermission(userID, documentID); err != nil {
+		return err
+	}
+	return s.model.UpdateDocumentMetadata(documentID, strings.TrimSpace(title), category, userID)
 }
 
 func (s *documentService) DeleteDoc(userID, documentID string) error {
@@ -230,7 +242,10 @@ func (s *documentService) CheckAccess(userID, docID string) (*entities.Documents
 
 	_, err = s.rolemodel.GetMemberDetails(userID, docID)
 	if err != nil {
-		return nil, response.ErrUserNotMember
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrUserNotMember
+		}
+		return nil, fmt.Errorf("Failed to check document membership: %w", err)
 	}
 	return document, nil
 }
@@ -238,10 +253,10 @@ func (s *documentService) CheckAccess(userID, docID string) (*entities.Documents
 func (s *documentService) CheckEditPermission(userID, docID string) (*entities.Documents, error) {
 	document, err := s.model.GetDocByID(docID)
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrDocumentNotExists
+		}
 		return nil, err
-	}
-	if err == response.ErrNotFound {
-		return nil, response.ErrDocumentNotExists
 	}
 	if document.OwnerID == userID {
 		return document, nil
@@ -249,7 +264,10 @@ func (s *documentService) CheckEditPermission(userID, docID string) (*entities.D
 
 	member, err := s.rolemodel.GetMemberDetails(userID, docID)
 	if err != nil {
-		return nil, response.ErrUserNotMember
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrUserNotMember
+		}
+		return nil, fmt.Errorf("Failed to check document membership: %w", err)
 	}
 	if member.Role == enums.Admin || member.Role == enums.Editor {
 		return document, nil
@@ -293,16 +311,15 @@ func (s *documentService) GetVersions(userID, documentID string) (versionsList [
 	return versionsList, nil
 }
 
-func (s *documentService) RestoreVersion(userID, documentID string, version, expectedCollabVersion int) (*entities.Documents, error) {
+func (s *documentService) RestoreVersion(userID, documentID string, version, expectedCollabVersion int) error {
 	if _, err := s.CheckEditPermission(userID, documentID); err != nil {
-		return nil, err
+		return err
 	}
 	// Retrieve the snapshot the user wants to restore
 	versionToRestore, err := s.versionModel.GetVersion(documentID, version)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var restoredDocument *entities.Documents
 
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		// Lock the document row while restoring
@@ -356,13 +373,12 @@ func (s *documentService) RestoreVersion(userID, documentID string, version, exp
 				return err
 			}
 		}
-		restoredDocument = document
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return restoredDocument, nil
+	return nil
 }
 
 func (s *documentService) SaveVersion(userID, documentID string) error {

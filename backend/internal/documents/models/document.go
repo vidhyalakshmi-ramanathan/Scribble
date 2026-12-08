@@ -16,7 +16,8 @@ type DocumentModel interface {
 	CreateDoc(document *doc.Documents) error
 	GetDocByID(documentID string) (*doc.Documents, error)
 	GetMyAllDocs(userID string) (documents []doc.Documents, err error)
-	UpdateDocWithVersion(document *doc.Documents, expectedCollabVersion int) (bool, error)
+	CheckpointContent(document *doc.Documents, expectedCollabVersion int) (bool, error)
+	UpdateDocumentMetadata(documentID, title, category, updatedBy string) error
 	DeleteDoc(documentID string) error
 	GetRecentlyEdited(userID string, limit int) ([]dto.RecentDocuments, error)
 	GetSharedDocuments(userID string) ([]dto.SharedDocuments, error)
@@ -67,7 +68,7 @@ func (u *documentModel) GetMyAllDocs(userID string) ([]doc.Documents, error) {
 	return documents, nil
 }
 
-func (u *documentModel) UpdateDocWithVersion(document *doc.Documents, expectedCollabVersion int) (bool, error) {
+func (u *documentModel) CheckpointContent(document *doc.Documents, expectedCollabVersion int) (bool, error) {
 	result := u.db.Model(&doc.Documents{}).
 		Where("document_id= ? AND collab_version= ?", document.DocumentID, expectedCollabVersion).
 		Updates(map[string]interface{}{
@@ -83,6 +84,24 @@ func (u *documentModel) UpdateDocWithVersion(document *doc.Documents, expectedCo
 	}
 
 	return result.RowsAffected == 1, nil
+}
+
+func (u *documentModel) UpdateDocumentMetadata(documentID, title, category, updatedBy string) error {
+	result := u.db.Model(&doc.Documents{}).
+		Where("document_id = ?", documentID).
+		Updates(map[string]interface{}{
+			"title":      title,
+			"category":   category,
+			"updated_by": updatedBy,
+			"updated_at": gorm.Expr("NOW()"),
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return response.ErrNotFound
+	}
+	return nil
 }
 
 func (u *documentModel) DeleteDoc(documentID string) error {

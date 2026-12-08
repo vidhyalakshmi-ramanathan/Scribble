@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -22,11 +23,12 @@ type RoleService interface {
 	GetMembersList(userID, documentID string) ([]dto.MemberDetailRes, error)
 	UpdateRole(userID, memberID, documentID string, role enums.Roles) error
 	DeleteMember(userID, memberID, documentID string) error
+	LeaveDocument(userID, documentID string) error
 	CheckAdminorOwner(userID, docID string) (*entities.Documents, error)
 	CheckMember(userID, docID string) (*entities.Documents, error)
 	CreateInvite(userID, documentID string, invitedEmail string, role enums.Roles) error
 	GetMyInvites(userID string) (invites []invite.DocumentInvites, err error)
-	GetSentInvites(userID, docID string) (invites []invite.DocumentInvites, err error)
+	GetDocumentInvitations(userID, docID string) (invites []dto.DocumentInvites, err error)
 	AcceptInvite(userID, inviteID string) error
 	DeclineInvite(userID, inviteID string) error
 }
@@ -64,10 +66,10 @@ func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*dt
 	}
 	var memberDetails *entities.Permissions
 	memberDetails, err = s.rolemodel.GetMemberDetails(targetID, documentID)
-	if errors.Is(err, response.ErrNotFound) {
-		return nil, response.ErrNotFound
-	}
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrNotFound
+		}
 		return nil, err
 	}
 	memberDetailsRes := &dto.MemberDetailRes{
@@ -150,14 +152,26 @@ func (s *roleService) DeleteMember(userID, memberID, documentID string) error {
 	return s.rolemodel.DeleteMember(memberID, documentID)
 }
 
+func (s *roleService) LeaveDocument(userID, documentID string) error {
+	document, err := s.CheckMember(userID, documentID)
+	if err != nil {
+		return err
+	}
+	// Document owner cannot leave their own document.
+	if document.OwnerID == userID {
+		return response.ErrForbidden
+	}
+	return s.rolemodel.DeleteMember(userID, documentID)
+}
+
 // CheckUserPermission checks who is making the request admin/owner
 func (s *roleService) CheckAdminorOwner(userID, docID string) (*entities.Documents, error) {
 	document, err := s.docModel.GetDocByID(docID)
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrDocumentNotExists
+		}
 		return nil, err
-	}
-	if err == response.ErrNotFound {
-		return nil, response.ErrDocumentNotExists
 	}
 	if document.OwnerID == userID {
 		return document, nil
@@ -184,10 +198,10 @@ func (s *roleService) ValidationRole(role enums.Roles) error {
 func (s *roleService) CheckMember(userID, docID string) (*entities.Documents, error) {
 	document, err := s.docModel.GetDocByID(docID)
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrDocumentNotExists
+		}
 		return nil, err
-	}
-	if err == response.ErrNotFound {
-		return nil, response.ErrDocumentNotExists
 	}
 	if document.OwnerID == userID {
 		return document, nil
@@ -195,7 +209,10 @@ func (s *roleService) CheckMember(userID, docID string) (*entities.Documents, er
 
 	_, err = s.rolemodel.GetMemberDetails(userID, docID)
 	if err != nil {
-		return nil, response.ErrUserNotMember
+		if errors.Is(err, response.ErrNotFound) {
+			return nil, response.ErrUserNotMember
+		}
+		return nil, fmt.Errorf("Failed to check document membership: %w", err)
 	}
 	return document, nil
 }
@@ -262,7 +279,7 @@ func (s *roleService) GetMyInvites(userID string) (invites []invite.DocumentInvi
 	return s.rolemodel.FindPendingByEmail(invitedUser.Email)
 }
 
-func (s *roleService) GetSentInvites(userID, docID string) (invites []invite.DocumentInvites, err error) {
+func (s *roleService) GetDocumentInvitations(userID, docID string) (invites []dto.DocumentInvites, err error) {
 	_, err = s.CheckAdminorOwner(userID, docID)
 	if err != nil {
 		return nil, err
@@ -272,10 +289,10 @@ func (s *roleService) GetSentInvites(userID, docID string) (invites []invite.Doc
 
 func (s *roleService) AcceptInvite(userID, inviteID string) error {
 	invite, err := s.rolemodel.FindInviteByID(inviteID)
-	if errors.Is(err, response.ErrNotFound) {
-		return response.ErrInviteNotExists
-	}
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return response.ErrInviteNotExists
+		}
 		return err
 	}
 
@@ -328,10 +345,10 @@ func (s *roleService) AcceptInvite(userID, inviteID string) error {
 
 func (s *roleService) DeclineInvite(userID, inviteID string) error {
 	invite, err := s.rolemodel.FindInviteByID(inviteID)
-	if errors.Is(err, response.ErrNotFound) {
-		return response.ErrInviteNotExists
-	}
 	if err != nil {
+		if errors.Is(err, response.ErrNotFound) {
+			return response.ErrInviteNotExists
+		}
 		return err
 	}
 

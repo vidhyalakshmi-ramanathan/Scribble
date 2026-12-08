@@ -16,7 +16,7 @@ type Documents struct {
 	SearchText    string         `gorm:"type:text" json:"-"`                 // derived, plain text
 	SchemaVer     int            `gorm:"not null;default:1" json:"-"`        // content schema version
 	OwnerID       string         `gorm:"not null" json:"ownerID"`
-	CollabVersion int            `gorm:"not null;default:0" json:"collabVersion"`
+	CollabVersion int            `gorm:"not null;default:0" json:"collabVersion"` // OCC revision for JSON checkpoints; Yjs tracks CRDT state separately.
 	Version       int            `gorm:"not null;default:0" json:"version"`
 	Category      string         `gorm:"not null;default:General" json:"category"`
 	CreatedAt     time.Time      `json:"createdAt"`

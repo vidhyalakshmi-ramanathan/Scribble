@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -27,7 +26,7 @@ func NewDocumentHandler(service services.DocumentService, hub *collaboration.Hub
 }
 
 func (h *DocumentHandler) CreateDoc(w http.ResponseWriter, r *http.Request) {
-	var docData entities.CreateDocuReq
+	var docData dto.CreateDocuReq
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -99,8 +98,8 @@ func (h *DocumentHandler) GetMyAllDocs(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *DocumentHandler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
-	var docData entities.UpdateDocuReq
+func (h *DocumentHandler) CheckpointContent(w http.ResponseWriter, r *http.Request) {
+	var docData dto.CheckpointContentReq
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -127,29 +126,40 @@ func (h *DocumentHandler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
 		UpdatedBy:     claims.UserID,
 		CollabVersion: *docData.CollabVersion,
 	}
-	updatedDoc, err := h.service.UpdateDoc(claims.UserID, &document)
+	err := h.service.CheckpointContent(claims.UserID, &document)
 	if err != nil {
 		response.Error(w, err)
 		return
 	}
-	broadcastMessage := entities.BroadcastMessage{
-		Type: "update",
-		Data: entities.BroadcastData{
-			DocumentID:    updatedDoc.DocumentID,
-			CollabVersion: updatedDoc.CollabVersion,
-			Content:       updatedDoc.Content,
-			Title:         updatedDoc.Title,
-		},
-	}
-	data, err := json.Marshal(broadcastMessage)
-	if err != nil {
-		log.Printf("Failed to marshal document update: %v", err)
-	} else {
-		h.hub.BroadcastDocument(updatedDoc.DocumentID, data)
-	}
 	response.JSON(w, http.StatusOK, dto.APIResponse{
 		Message: "Document Updated Successfully!",
 	})
+}
+
+func (h *DocumentHandler) UpdateDocMetadata(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.GetClaims(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var request struct {
+		Title    string `json:"title"`
+		Category string `json:"category"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		return
+	}
+	docID := chi.URLParam(r, "docID")
+	if docID == "" {
+		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.UpdateDocumentMetadata(claims.UserID, docID, request.Title, request.Category); err != nil {
+		response.Error(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, dto.APIResponse{Message: "Document metadata updated successfully!"})
 }
 
 func (h *DocumentHandler) DeleteDoc(w http.ResponseWriter, r *http.Request) {
@@ -227,7 +237,7 @@ func (h *DocumentHandler) GetVersions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DocumentHandler) RestoreVersion(w http.ResponseWriter, r *http.Request) {
-	var req entities.RestoreVersionReq
+	var req dto.RestoreVersionReq
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
@@ -258,28 +268,11 @@ func (h *DocumentHandler) RestoreVersion(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Invalid version", http.StatusBadRequest)
 		return
 	}
-	restoredDoc, err := h.service.RestoreVersion(claims.UserID, docID, version, *req.ExpectedCollabVersion)
+	err = h.service.RestoreVersion(claims.UserID, docID, version, *req.ExpectedCollabVersion)
 	if err != nil {
 		response.Error(w, err)
 		return
 	}
-
-	broadcastMessage := entities.BroadcastMessage{
-		Type: "restore",
-		Data: entities.BroadcastData{
-			DocumentID:    restoredDoc.DocumentID,
-			CollabVersion: restoredDoc.CollabVersion,
-			Content:       restoredDoc.Content,
-			Title:         restoredDoc.Title,
-		},
-	}
-	data, err := json.Marshal(broadcastMessage)
-	if err != nil {
-		response.Error(w, err)
-		return
-	}
-	h.hub.BroadcastDocument(restoredDoc.DocumentID, data)
-
 	response.JSON(w, http.StatusOK, dto.APIResponse{
 		Message: "Document restored successfully!",
 	})

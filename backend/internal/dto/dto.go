@@ -103,7 +103,7 @@ type DocumentDetails struct {
 	UpdatedBy     string         `json:"updatedBy"`
 }
 
-type UpdateDocuReq struct {
+type CheckpointContentReq struct {
 	Title         string          `json:"title"`
 	Content       json.RawMessage `json:"content"`
 	Category      string          `json:"category"`
@@ -205,4 +205,17 @@ type AuthorizeResponse struct {
 	Authorized bool        `json:"authorized"`
 	Role       enums.Roles `json:"role"`
 	DocumentID string      `json:"documentID"`
+}
+
+type DocumentInvites struct {
+	ID               string                 `json:"id" gorm:"column:id"`
+	DocumentID       string                 `json:"documentID" gorm:"column:document_id"`
+	InvitedEmail     string                 `json:"invitedEmail" gorm:"column:invited_email"`
+	Role             enums.Roles            `json:"role" gorm:"column:role"`
+	InvitedBy        string                 `json:"invitedBy" gorm:"column:invited_by"`
+	InviterName      string                 `json:"inviterName" gorm:"column:inviter_name"`
+	Status           enums.Invites          `json:"status" gorm:"column:status"`
+	MembershipStatus enums.MembershipStatus `json:"membershipStatus" gorm:"column:membership_status"`
+	ExpiresAt        time.Time              `json:"expiresAt" gorm:"column:expires_at"`
+	CreatedAt        time.Time              `json:"createdAt" gorm:"column:created_at"`
 }

@@ -21,7 +21,7 @@ type RoleModel interface {
 	DeleteMember(userID, documentID string) error
 	AddInvite(invite *auth.DocumentInvites) error
 	FindInviteByID(id string) (*auth.DocumentInvites, error)
-	FindInvitesByDocumentID(documentID string) ([]auth.DocumentInvites, error)
+	FindInvitesByDocumentID(documentID string) ([]dto.DocumentInvites, error)
 	FindPendingByEmail(invitedEmail string) ([]auth.DocumentInvites, error)
 	UpdateInviteStatus(tx *gorm.DB, id string, status enums.Invites) error
 	GetPendingInvites(email string) ([]dto.PendingInvites, error)
@@ -131,11 +131,47 @@ func (u *roleModel) FindInviteByID(id string) (*auth.DocumentInvites, error) {
 	return invite, nil
 }
 
-func (u *roleModel) FindInvitesByDocumentID(documentID string) ([]auth.DocumentInvites, error) {
-	var invites []auth.DocumentInvites
-	err := u.db.Where("document_id= ?", documentID).Order("created_at DESC").Find(&invites).Error
+func (u *roleModel) FindInvitesByDocumentID(documentID string) ([]dto.DocumentInvites, error) {
+	var invites []dto.DocumentInvites
+	err := u.db.Model(&auth.DocumentInvites{}).
+		Where(
+			"document_id = ? AND status = ? AND expires_at <= ?",
+			documentID,
+			enums.InvitePending,
+			time.Now(),
+		).
+		Update("status", enums.InviteExpired).Error
 	if err != nil {
-		return nil, fmt.Errorf("Error fetching users %w", err)
+		return nil, fmt.Errorf("Error updating expired invitations: %w", err)
+	}
+	err = u.db.Model(&auth.DocumentInvites{}).
+		Select(`
+            i.id AS id,
+            i.document_id AS document_id,
+            i.invited_email AS invited_email,
+            i.role AS role,
+            inviter.user_name AS inviter_name,
+            i.invited_by AS invited_by,
+            i.status AS status,
+			CASE
+				WHEN p.user_id IS NOT NULL THEN 'active'
+				WHEN i.status = ? THEN 'left'
+				WHEN i.status = ? THEN 'pending'
+				ELSE 'not_member'
+			END AS membership_status,
+            i.expires_at AS expires_at,
+            i.created_at AS created_at
+        `, enums.InviteAccepted, enums.InvitePending).
+		Table("document_invites i").
+		Joins("LEFT JOIN users invited_user ON LOWER(invited_user.email) = LOWER(i.invited_email)").
+		Joins("LEFT JOIN permissions p ON p.user_id = invited_user.user_id AND p.document_id = i.document_id").
+		Joins("LEFT JOIN users inviter ON inviter.user_id = i.invited_by").
+		Where("i.document_id = ?", documentID).
+		Order("i.created_at DESC").
+		Scan(&invites).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("Error fetching document invitations: %w", err)
 	}
 	return invites, nil
 }
