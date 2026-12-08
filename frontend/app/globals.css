@@ -199,3 +199,32 @@ a {
     @apply font-sans;
   }
 }
+
+.ProseMirror-yjs-cursor {
+  position: relative;
+  border-left: 2px solid;
+  border-right: 2px solid;
+  margin-left: -2px;
+  margin-right: -2px;
+  pointer-events: none;
+  overflow-wrap: normal;
+}
+
+.ProseMirror-yjs-cursor > div {
+  position: absolute;
+  top: -1.45em;
+  left: -2px;
+  z-index: 10;
+  padding: 2px 5px;
+  border-radius: 4px 4px 4px 0;
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ProseMirror-yjs-selection {
+  border-radius: 2px;
+}
