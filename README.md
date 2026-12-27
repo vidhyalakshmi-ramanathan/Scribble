@@ -48,7 +48,7 @@ Both services share the same PostgreSQL database and JWT signing secret.
 4. Yjs synchronizes concurrent edits between connected clients.
 5. Hocuspocus persists the encoded Yjs document state in `collaboration_states`.
 
-![Architecture](backend/images/architecture.png)
+![Architecture](backend/images/architecture-diagram.png)
 
 > **Note:** The earlier Go WebSocket hub is still in the repository but is not used as the collaboration transport when the Hocuspocus URL is configured.
 
