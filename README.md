@@ -2,7 +2,7 @@
 
 A full-stack collaborative documentation platform where users can create, share, and edit documents together in real time, with role-based access control and a full version history.
 
-Built with **Go, PostgreSQL, Tiptap, Yjs, and Hocuspocus**. The project focuses on backend architecture: authentication, authorization, optimistic concurrency control, transactional versioning, and real-time sync.
+Built with **Go, PostgreSQL, Next.js, Tiptap, Yjs, and Hocuspocus**. The project focuses on backend architecture: authentication, authorization, optimistic concurrency control, transactional versioning, and real-time sync.
 
 <!-- ![Demo](docs/demo.gif) -->
 
@@ -13,7 +13,9 @@ Built with **Go, PostgreSQL, Tiptap, Yjs, and Hocuspocus**. The project focuses 
 - Role-based access control (Owner, Admin, Editor, Viewer)
 - Document sharing, member management, and accept/decline invitations
 - Real-time collaborative editing using Yjs
-- WebSocket authentication and document-level authorization, re-checked while connected
+- Live user presence and remote cursors
+- WebSocket authentication and document-level authorization
+- Periodic re-authorization of active collaboration connections
 - Document version history and restoration
 - Optimistic concurrency control (OCC) for metadata and checkpoint updates
 - Atomic document and version updates using database transactions
@@ -23,34 +25,44 @@ Built with **Go, PostgreSQL, Tiptap, Yjs, and Hocuspocus**. The project focuses 
 
 | Layer | Technologies |
 |---|---|
-| **Backend**  | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) ![Chi](https://img.shields.io/badge/Chi-000000?style=flat-square&logo=go&logoColor=white) ![GORM](https://img.shields.io/badge/GORM-00ADD8?style=flat-square&logo=go&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white) |
-| **Collaboration server** | ![Yjs](https://img.shields.io/badge/Yjs-FF4088?style=flat-square&logo=yjs&logoColor=white) ![Hocuspocus](https://img.shields.io/badge/Hocuspocus-7C3AED?style=flat-square&logoColor=white) Node.js, TypeScript |
-| **Database / tooling** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Atlas(migrations)](https://img.shields.io/badge/Atlas-46A2F1?style=flat-square&logo=atlas&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) |
-| **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![Tiptap](https://img.shields.io/badge/Tiptap-000000?style=flat-square&logo=tiptap&logoColor=white) `@hocuspocus/provider` |
+| **Backend** | ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white) ![Chi](https://img.shields.io/badge/Chi-000000?style=flat-square&logo=go&logoColor=white) ![GORM](https://img.shields.io/badge/GORM-00ADD8?style=flat-square&logo=go&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white) |
+| **Collaboration server** | ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-FF4088?style=flat-square&logo=yjs&logoColor=white) ![Hocuspocus](https://img.shields.io/badge/Hocuspocus-7C3AED?style=flat-square&logoColor=white) |
+| **Database / tooling** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Atlas (migrations)](https://img.shields.io/badge/Atlas_Migrations-46A2F1?style=flat-square&logo=atlas&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) |
+| **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![Tiptap](https://img.shields.io/badge/Tiptap-000000?style=flat-square&logo=tiptap&logoColor=white) ![@hocuspocus/provider](https://img.shields.io/badge/Hocuspocus_Provider-7C3AED?style=flat-square&logoColor=white) |
 | **Communication** | ![REST API](https://img.shields.io/badge/REST_API-009688?style=flat-square&logo=fastapi&logoColor=white) ![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat-square&logo=socketdotio&logoColor=white) |
+
+
+| Layer | Technologies |
+|---|---|
+| Backend | Go, Chi, GORM, JWT |
+| Collaboration Server | Node.js, TypeScript, Yjs, Hocuspocus |
+| Database | PostgreSQL |
+| Migrations | Atlas |
+| Frontend | Next.js, TypeScript, Tailwind CSS, Tiptap |
+| Communication | REST APIs, WebSockets |
 
 ## Architecture
 
-The collaboration server runs separately from the Go backend. Go owns application logic; Hocuspocus owns real-time synchronization.
+The application uses two backend services with separate responsibilities:
 
-```mermaid
-flowchart LR
-    B[Browser<br/>Next.js + Tiptap + Yjs] -- REST --> G[Go API<br/>Chi + GORM]
-    B -- WebSocket --> H[Hocuspocus<br/>Node.js]
-    H -- authorize document --> G
-    G --> P[(PostgreSQL)]
-    H --> P
-```
-| Responsibility | Service |
-|---|---|
-| Authentication, authorization, document metadata, members, invitations, version history | Go API |
-| WebSocket sessions, Yjs sync, awareness (presence), persistence of Yjs state | Hocuspocus |
+- **Go API:** Authentication, authorization, document management, members, invitations, metadata, and transactional version history.
+- **Hocuspocus server:** WebSocket sessions, Yjs sync, awareness (presence and cursors), and persistence of Yjs state.
 
-The Go API and the collaboration server share the same PostgreSQL database and JWT secret.
+Both services share the same PostgreSQL database and JWT signing secret.
+
+### Communication flow
+
+1. The frontend communicates with the Go API through REST endpoints for application operations.
+2. For collaborative editing, the browser establishes a WebSocket connection to Hocuspocus.
+3. Hocuspocus verifies the JWT and requests document-level authorization from the Go API.
+4. Yjs synchronizes concurrent edits between connected clients.
+5. Hocuspocus persists the encoded Yjs document state in `collaboration_states`.
+
+![Architecture](backend/images/architecture.png)
 
 > **Note:** The earlier Go WebSocket hub is still in the repository but is not used as the collaboration transport when the Hocuspocus URL is configured.
 
-## Role-Based Access Control
+### Role-Based Access Control
 Permissions are enforced on protected document operations and during WebSocket connection authorization.
 
 ![Roles](backend/images/roles.png)
@@ -62,7 +74,8 @@ Permissions are enforced on protected document operations and during WebSocket c
 1. The client connects to Hocuspocus with its JWT.
 2. Hocuspocus verifies the token and asks the Go API to authorize access to the document before the connection is established.
 3. Yjs synchronizes edits between connected clients, merging concurrent changes automatically.
-4. Hocuspocus persists the encoded Yjs state in the `collaboration_states` table.
+4. Awareness updates provide live user presence and remote cursors.
+5. Hocuspocus persists the encoded Yjs state in the `collaboration_states` table.
 5. Existing connections are re-authorized on incoming messages and every 5 seconds (configurable). Removed members and deleted documents lose their connection; role changes update write access.
 
 ### Persistence & snapshots
@@ -77,18 +90,19 @@ The document body lives in Yjs; the Go backend owns metadata and version managem
 
 ### Concurrency control
 
-OCC answers: *"Has someone else updated this document since I last read it?"* Each update carries a base version, and the server rejects the write if that version is stale. The check and update run as one atomic conditional update.
+Yjs handles concurrent document-body edits by merging changes automatically. Optimistic concurrency control (OCC) is used for operations that require version consistency:
 
-OCC cannot merge two edits, which is why live body editing uses Yjs. OCC is still used for:
+- Document checkpoint writes.
+- Metadata updates.
+- Version restoration.
 
-- Checkpoint writes from the editor
-- Titles, categories, and permissions
-- Restoring previous versions
+Checkpoint updates include a base version. The Go API checks that version and performs the update atomically, rejecting stale writes. The check and update run as one atomic conditional update.
+
+OCC protects database consistency, while Yjs handles real-time collaborative editing.
 
 ### 📝 Versioning
 
-Every document starts at version 1. Each update creates a new immutable version, and restoring an old version creates a *new* version instead of rewriting history.
-
+Each saved version creates an immutable history entry. Restoring an older version creates a *new* version rather than overwriting existing history.
 ```
 v1 → Initial document
 v2 → Edit
@@ -115,12 +129,27 @@ The document update and the version row are written in a single transaction, so 
 ## 💻 Getting Started
 
 ### Prerequisites
-Go, Node.js and npm, PostgreSQL, Docker, and [Atlas](https://atlasgo.io/).
+Go, Node.js and npm, PostgreSQL, Git and [Atlas](https://atlasgo.io/).
 
-### 1. Configure environment
+### 1. Clone the repository
 
-Create a `.env` file with the required database and JWT configuration. **Never commit `.env` files or secrets.**
+```bash
+git clone <repository-url>
+cd <repository-folder>
+```
 
+### 2. Configure environment variables
+
+Create the required `.env` files for the Go backend, frontend, and collaboration server. **Never commit `.env` files or secrets.**
+
+Configure the necessary values, including:
+
+- PostgreSQL connection details
+- JWT signing secret
+- Go API URL
+- Collaboration server URL
+- Frontend API URL
+<!-- 
 | Variable | Used by | Description | Default |
 |---|---|---|---|
 | `DATABASE_URL` | Go API, collab server | PostgreSQL connection string | — |
@@ -131,28 +160,45 @@ Create a `.env` file with the required database and JWT configuration. **Never c
 | `ACCESS_CHECK_INTERVAL_MS` | Collab server | Re-authorization interval | `5000` |
 | `NEXT_PUBLIC_COLLAB_URL` | Frontend | Collab WebSocket URL, e.g. `ws://localhost:1234` | — |
 
-The frontend also needs the Go API URL.
+The frontend also needs the Go API URL. 
 
-### 2. Run database migrations
+Refer to the respective `.env.example` files for the required variables.
+-->
 
-Run the Atlas migrations before starting any service.
+### 3. Set up the database
 
-### 3. Start the services
+Create a PostgreSQL database and configure its connection details.
+
+Run the database migrations using Atlas.
+
+### 4. Start the services
 
 ```bash
 # Go API
-go run ./cmd/server          # adjust to your entry point
+cd backend
+go run ./cmd/server
 
 # Collaboration server
 cd collaboration-server
 npm install
-npm run dev                  # or the configured start script
+npm run dev
 
 # Frontend
 cd frontend
 npm install
 npm run dev
 ```
+
+
+### 5. Open the application
+
+Visit:
+
+```text
+http://localhost:3000
+```
+
+Register an account, create a document, and invite other users to collaborate in real time.
 
 ### Deployment note
 
@@ -183,7 +229,3 @@ Load and correctness test scripts live in `tests/` (see [Test Results](#test-res
 ## ✨ Current Scope
 
 Yjs and Hocuspocus handle live collaborative editing. Go remains responsible for authentication, document permissions, metadata, and transactional version history.
-
-## License
-
-_Add a license (e.g., MIT)._
