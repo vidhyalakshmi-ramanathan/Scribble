@@ -31,16 +31,6 @@ Built with **Go, PostgreSQL, Next.js, Tiptap, Yjs, and Hocuspocus**. The project
 | **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![Tiptap](https://img.shields.io/badge/Tiptap-000000?style=flat-square&logo=tiptap&logoColor=white) ![@hocuspocus/provider](https://img.shields.io/badge/Hocuspocus_Provider-7C3AED?style=flat-square&logoColor=white) |
 | **Communication** | ![REST API](https://img.shields.io/badge/REST_API-009688?style=flat-square&logo=fastapi&logoColor=white) ![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat-square&logo=socketdotio&logoColor=white) |
 
-
-| Layer | Technologies |
-|---|---|
-| Backend | Go, Chi, GORM, JWT |
-| Collaboration Server | Node.js, TypeScript, Yjs, Hocuspocus |
-| Database | PostgreSQL |
-| Migrations | Atlas |
-| Frontend | Next.js, TypeScript, Tailwind CSS, Tiptap |
-| Communication | REST APIs, WebSockets |
-
 ## Architecture
 
 The application uses two backend services with separate responsibilities:
