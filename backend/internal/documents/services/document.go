@@ -24,7 +24,7 @@ type DocumentService interface {
 	GetDocByID(userID, documentID string) (*dto.DocumentDetails, error)
 	GetMyAllDocs(userID string) ([]dto.DocumentResponse, error)
 	CheckpointContent(userID string, document *entities.Documents) error
-	UpdateDocumentMetadata(userID, documentID, title, category string) error
+	UpdateDocumentMetadata(userID, documentID, title, category string, expectedCollabVersion int) error
 	DeleteDoc(userID, documentID string) error
 	CheckEditPermission(userID, docID string) (*entities.Documents, error)
 	ApplyCollaborativeEdit(document *entities.Documents, baseVersion int) error
@@ -196,14 +196,25 @@ func (s *documentService) CheckpointContent(userID string, document *entities.Do
 	return nil
 }
 
-func (s *documentService) UpdateDocumentMetadata(userID, documentID, title, category string) error {
+func (s *documentService) UpdateDocumentMetadata(userID, documentID, title, category string, expectedCollabVersion int) error {
 	if strings.TrimSpace(title) == "" {
 		return &response.ValidationError{Message: "title cannot be empty"}
 	}
-	if _, err := s.CheckEditPermission(userID, documentID); err != nil {
+	document, err := s.CheckEditPermission(userID, documentID)
+	if err != nil {
 		return err
 	}
-	return s.model.UpdateDocumentMetadata(documentID, strings.TrimSpace(title), category, userID)
+	if document.CollabVersion != expectedCollabVersion {
+		return response.ErrVersionConflict
+	}
+	updated, err := s.model.UpdateDocumentMetadata(documentID, strings.TrimSpace(title), category, userID, expectedCollabVersion)
+	if err != nil {
+		return err
+	}
+	if !updated {
+		return response.ErrVersionConflict
+	}
+	return nil
 }
 
 func (s *documentService) DeleteDoc(userID, documentID string) error {

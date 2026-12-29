@@ -20,4 +20,5 @@ type LoginReq struct {
 type LoginResponse struct {
 	User  UserDataResponse `json:"user"`
 	Token string           `json:"token"`
+	RefreshToken string     `json:"-"`
 }

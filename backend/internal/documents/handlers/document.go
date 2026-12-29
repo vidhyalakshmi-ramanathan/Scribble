@@ -29,11 +29,11 @@ func (h *DocumentHandler) CreateDoc(w http.ResponseWriter, r *http.Request) {
 	var docData dto.CreateDocuReq
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := json.NewDecoder(r.Body).Decode(&docData); err != nil {
-		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "The JSON in the request is invalid")
 		return
 	}
 
@@ -62,12 +62,12 @@ func (h *DocumentHandler) CreateDoc(w http.ResponseWriter, r *http.Request) {
 func (h *DocumentHandler) GetDocByID(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	docDetails, err := h.service.GetDocByID(claims.UserID, docID)
@@ -84,7 +84,7 @@ func (h *DocumentHandler) GetDocByID(w http.ResponseWriter, r *http.Request) {
 func (h *DocumentHandler) GetMyAllDocs(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	docDetails, err := h.service.GetMyAllDocs(claims.UserID)
@@ -102,20 +102,20 @@ func (h *DocumentHandler) CheckpointContent(w http.ResponseWriter, r *http.Reque
 	var docData dto.CheckpointContentReq
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := json.NewDecoder(r.Body).Decode(&docData); err != nil {
-		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "The JSON in the request is invalid")
 		return
 	}
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	if docData.CollabVersion == nil || *docData.CollabVersion < 0 {
-		http.Error(w, "A valid collaboration version is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "A valid collaboration version is required")
 		return
 	}
 	document := entities.Documents{
@@ -139,23 +139,28 @@ func (h *DocumentHandler) CheckpointContent(w http.ResponseWriter, r *http.Reque
 func (h *DocumentHandler) UpdateDocMetadata(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var request struct {
-		Title    string `json:"title"`
-		Category string `json:"category"`
+		Title                 string `json:"title"`
+		Category              string `json:"category"`
+		ExpectedCollabVersion *int   `json:"expectedCollabVersion"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "The JSON in the request is invalid")
+		return
+	}
+	if request.ExpectedCollabVersion == nil || *request.ExpectedCollabVersion < 0 {
+		response.Error(w, &response.ValidationError{Message: "A valid expectedCollabVersion is required"})
 		return
 	}
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
-	if err := h.service.UpdateDocumentMetadata(claims.UserID, docID, request.Title, request.Category); err != nil {
+	if err := h.service.UpdateDocumentMetadata(claims.UserID, docID, request.Title, request.Category, *request.ExpectedCollabVersion); err != nil {
 		response.Error(w, err)
 		return
 	}
@@ -165,12 +170,12 @@ func (h *DocumentHandler) UpdateDocMetadata(w http.ResponseWriter, r *http.Reque
 func (h *DocumentHandler) DeleteDoc(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := h.service.DeleteDoc(claims.UserID, docID); err != nil {
@@ -185,22 +190,22 @@ func (h *DocumentHandler) DeleteDoc(w http.ResponseWriter, r *http.Request) {
 func (h *DocumentHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	versionParam := chi.URLParam(r, "version")
 	if versionParam == "" {
-		http.Error(w, "Request parameter version is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter version is required")
 		return
 	}
 	version, err := strconv.Atoi(versionParam)
 	if err != nil || version < 1 {
-		http.Error(w, "Invalid version", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Invalid version")
 		return
 	}
 	documentVersionDetail, err := h.service.GetVersion(claims.UserID, docID, version)
@@ -217,12 +222,12 @@ func (h *DocumentHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 func (h *DocumentHandler) GetVersions(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	versions, err := h.service.GetVersions(claims.UserID, docID)
@@ -240,32 +245,32 @@ func (h *DocumentHandler) RestoreVersion(w http.ResponseWriter, r *http.Request)
 	var req dto.RestoreVersionReq
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Invalid JSON body")
 		return
 	}
 	if req.ExpectedCollabVersion == nil || *req.ExpectedCollabVersion < 0 {
-		http.Error(w, "A valid expectedCollabVersion is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "A valid expectedCollabVersion is required")
 		return
 	}
 
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	versionParam := chi.URLParam(r, "version")
 	if versionParam == "" {
-		http.Error(w, "Request parameter version is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter version is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	version, err := strconv.Atoi(versionParam)
 	if err != nil || version < 1 {
-		http.Error(w, "Invalid version", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Invalid version")
 		return
 	}
 	err = h.service.RestoreVersion(claims.UserID, docID, version, *req.ExpectedCollabVersion)
@@ -281,12 +286,12 @@ func (h *DocumentHandler) RestoreVersion(w http.ResponseWriter, r *http.Request)
 func (h *DocumentHandler) SaveVersion(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 

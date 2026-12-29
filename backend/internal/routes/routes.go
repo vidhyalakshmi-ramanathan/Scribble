@@ -12,6 +12,8 @@ func UserRoutes(r chi.Router, userHandler *handlers.UserHandler) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/signup", userHandler.SignUpUser)
 		r.Post("/login", userHandler.LoginUser)
+		r.Post("/refresh", userHandler.RefreshToken)
+		r.Post("/logout", userHandler.Logout)
 		r.With(middleware.AuthMiddleware).Get("/test", userHandler.Test)
 	})
 }
@@ -33,7 +35,8 @@ func DocumentRoutes(r chi.Router, documentHandler *doc.DocumentHandler, roleHand
 
 		r.Route("/{docID}", func(r chi.Router) {
 			r.Get("/", documentHandler.GetDocByID)
-			r.Put("/", documentHandler.UpdateDoc)
+			r.Put("/checkpoint", documentHandler.CheckpointContent)
+			r.Patch("/metadata", documentHandler.UpdateDocMetadata)
 			r.Delete("/", documentHandler.DeleteDoc)
 
 			r.Route("/versions", func(r chi.Router) {
@@ -44,21 +47,26 @@ func DocumentRoutes(r chi.Router, documentHandler *doc.DocumentHandler, roleHand
 			})
 
 			r.Route("/members", func(r chi.Router) {
-				r.Get("/{memberID}", roleHandler.GetMemberDetails)
+				r.Delete("/me", roleHandler.LeaveDocument)
 				r.Get("/", roleHandler.GetMembersList)
+				r.Get("/{memberID}", roleHandler.GetMemberDetails)
 				r.Put("/{memberID}", roleHandler.UpdateRole)
 				r.Delete("/{memberID}", roleHandler.DeleteMember)
 			})
 
 			r.Route("/invites", func(r chi.Router) {
 				r.Post("/", roleHandler.CreateInvite)
-				r.Get("/", roleHandler.GetSentInvites)
+				r.Get("/", roleHandler.GetDocumentInvitations)
 				r.Post("/{inviteID}/accept", roleHandler.AcceptInvite)
 				r.Post("/{inviteID}/decline", roleHandler.DeclineInvite)
 
 			})
 		})
 	})
+}
+
+func InternalCollaborationRoute(r chi.Router, h *collaboration.Handler) {
+	r.With(middleware.AuthMiddleware).Post("/internal/collaboration/authorize", h.Authorize)
 }
 
 func CollaborationRoute(r chi.Router, collaborationHandler *collaboration.Handler) {

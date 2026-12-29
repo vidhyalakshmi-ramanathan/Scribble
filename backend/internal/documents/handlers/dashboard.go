@@ -20,7 +20,7 @@ func NewDashboardHandler(service services.DashboardService) *DashboardHandler {
 func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -38,7 +38,7 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 func (h *DashboardHandler) GetSharedDocuments(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 

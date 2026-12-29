@@ -33,7 +33,7 @@ var (
 		Message: "Unauthorized access",
 	}
 	ErrInvalidToken = &AppError{
-		Code:    http.StatusBadRequest,
+		Code:    http.StatusUnauthorized,
 		Message: "Missing or Invalid token",
 	}
 	ErrDocumentNotExists = &AppError{
@@ -94,6 +94,10 @@ func JSON(w http.ResponseWriter, status int, data any) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 	}
+}
+
+func Status(w http.ResponseWriter, status int, message string) {
+	JSON(w, status, dto.APIResponse{Message: message})
 }
 
 func Error(w http.ResponseWriter, err error) {

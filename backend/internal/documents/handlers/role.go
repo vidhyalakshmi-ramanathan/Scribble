@@ -22,17 +22,17 @@ func NewRoleHandler(service services.RoleService) *RoleHandler {
 func (h *RoleHandler) GetMemberDetails(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	memberID := chi.URLParam(r, "memberID")
 	if memberID == "" {
-		http.Error(w, "Request parameter userID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter userID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	member, err := h.service.GetMemberDetails(claims.UserID, memberID, docID)
@@ -49,12 +49,12 @@ func (h *RoleHandler) GetMemberDetails(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) GetMembersList(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	membersList, err := h.service.GetMembersList(claims.UserID, docID)
@@ -71,22 +71,22 @@ func (h *RoleHandler) GetMembersList(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	memberID := chi.URLParam(r, "memberID")
 	if memberID == "" {
-		http.Error(w, "Request parameter userID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter userID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	var role dto.UpdateRoleReq
 	if err := json.NewDecoder(r.Body).Decode(&role); err != nil {
-		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "The JSON in the request is invalid")
 		return
 	}
 	err := h.service.UpdateRole(claims.UserID, memberID, docID, role.Role)
@@ -102,17 +102,17 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	memberID := chi.URLParam(r, "memberID")
 	if memberID == "" {
-		http.Error(w, "Request parameter userID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter userID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	err := h.service.DeleteMember(claims.UserID, memberID, docID)
@@ -128,12 +128,12 @@ func (h *RoleHandler) DeleteMember(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) LeaveDocument(w http.ResponseWriter, r *http.Request) {
 	docID := chi.URLParam(r, "docID")
 	if docID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	err := h.service.LeaveDocument(claims.UserID, docID)
@@ -149,19 +149,19 @@ func (h *RoleHandler) LeaveDocument(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	documentID := chi.URLParam(r, "docID")
 	if documentID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
 	var req *dto.AddUserRoleReq
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "The JSON in the request is invalid")
 		return
 	}
 
@@ -177,12 +177,12 @@ func (h *RoleHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) GetDocumentInvitations(w http.ResponseWriter, r *http.Request) {
 	documentID := chi.URLParam(r, "docID")
 	if documentID == "" {
-		http.Error(w, "Request parameter docID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter docID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -200,7 +200,7 @@ func (h *RoleHandler) GetDocumentInvitations(w http.ResponseWriter, r *http.Requ
 func (h *RoleHandler) GetInvites(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -218,12 +218,12 @@ func (h *RoleHandler) GetInvites(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	inviteID := chi.URLParam(r, "inviteID")
 	if inviteID == "" {
-		http.Error(w, "Request parameter inviteID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter inviteID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := h.service.AcceptInvite(claims.UserID, inviteID); err != nil {
@@ -238,12 +238,12 @@ func (h *RoleHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 func (h *RoleHandler) DeclineInvite(w http.ResponseWriter, r *http.Request) {
 	inviteID := chi.URLParam(r, "inviteID")
 	if inviteID == "" {
-		http.Error(w, "Request parameter inviteID is required", http.StatusBadRequest)
+		response.Status(w, http.StatusBadRequest, "Request parameter inviteID is required")
 		return
 	}
 	claims, ok := middleware.GetClaims(r.Context())
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		response.Status(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	if err := h.service.DeclineInvite(claims.UserID, inviteID); err != nil {

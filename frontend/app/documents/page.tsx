@@ -62,7 +62,7 @@ export default function DocumentsPage() {
         try {
             setIsRenaming(true);
 
-            await updateDocumentMetadata(selectedDocument.documentID, trimmedTitle, renameCategory, token);
+            await updateDocumentMetadata(selectedDocument.documentID, trimmedTitle, renameCategory, selectedDocument.collabVersion, token);
             const updatedDocuments = await getMyDocuments(token);
             setDocuments(updatedDocuments);
             setIsRenameOpen(false);

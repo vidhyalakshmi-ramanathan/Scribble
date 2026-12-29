@@ -56,11 +56,11 @@ export async function checkpointDocument( docID: string, title: string, content:
     );
 }
 
-export async function updateDocumentMetadata(docID: string, title: string, category: string, token: string): Promise<void> {
+export async function updateDocumentMetadata(docID: string, title: string, category: string, expectedCollabVersion: number, token: string): Promise<void> {
     await apiRequest<ApiResponse<unknown>>(`/docs/${docID}/metadata`,
         {
             method: "PATCH",
-            body: JSON.stringify({ title, category }),
+            body: JSON.stringify({ title, category, expectedCollabVersion }),
         },
         token,
     );

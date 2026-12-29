@@ -16,6 +16,7 @@ func main() {
 	stmts, err := gormschema.New("postgres").
 		Load(
 			&user.User{},
+			&user.RefreshToken{},
 			&doc.Documents{},
 			&doc.Permissions{},
 			&entities.Version{},

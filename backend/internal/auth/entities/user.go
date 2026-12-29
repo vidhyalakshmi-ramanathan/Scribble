@@ -14,6 +14,19 @@ type User struct {
 	Password string `gorm:"not null"`
 }
 
+// RefreshToken stores only a hash of the browser-held token so a database read
+// never exposes a credential that can be replayed.
+type RefreshToken struct {
+	ID         string    `gorm:"primaryKey"`
+	UserID     string    `gorm:"not null;index"`
+	FamilyID   string    `gorm:"not null;index"`
+	TokenHash  string    `gorm:"not null;uniqueIndex"`
+	ExpiresAt  time.Time `gorm:"not null;index"`
+	RevokedAt  *time.Time
+	ReplacedBy string
+	CreatedAt  time.Time
+}
+
 type DocumentInvites struct {
 	ID           string      `gorm:"primaryKey"`
 	DocumentID   string      `gorm:"not null"`

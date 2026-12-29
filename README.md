@@ -8,7 +8,8 @@ Built with **Go, PostgreSQL, Next.js, Tiptap, Yjs, and Hocuspocus**. The project
 
 ## ✨ Features
 
-- JWT-based authentication
+- Short-lived JWT access tokens with rotating, HttpOnly refresh-token cookies
+- Refresh-token revocation on logout and reuse detection
 - Document CRUD
 - Role-based access control (Owner, Admin, Editor, Viewer)
 - Document sharing, member management, and accept/decline invitations
@@ -17,7 +18,7 @@ Built with **Go, PostgreSQL, Next.js, Tiptap, Yjs, and Hocuspocus**. The project
 - WebSocket authentication and document-level authorization
 - Periodic re-authorization of active collaboration connections
 - Document version history and restoration
-- Optimistic concurrency control (OCC) for metadata and checkpoint updates
+- Optimistic concurrency control (OCC) for metadata, checkpoints, and restoration
 - Atomic document and version updates using database transactions
 - Single-call dashboard endpoint
 
@@ -66,7 +67,7 @@ Permissions are enforced on protected document operations and during WebSocket c
 3. Yjs synchronizes edits between connected clients, merging concurrent changes automatically.
 4. Awareness updates provide live user presence and remote cursors.
 5. Hocuspocus persists the encoded Yjs state in the `collaboration_states` table.
-5. Existing connections are re-authorized on incoming messages and every 5 seconds (configurable). Removed members and deleted documents lose their connection; role changes update write access.
+5. Existing connections are re-authorized every 5 seconds (configurable). Removed members, deleted documents, and expired access tokens lose their connection. Revoked refresh sessions cannot renew access; active access tokens expire after 15 minutes. Role changes close the old socket so it reconnects with current permissions.
 
 ### Persistence & snapshots
 
@@ -106,13 +107,13 @@ The document update and the version row are written in a single transaction, so 
 
 | Area | Operations |
 | --- | --- |
-| Auth | Register, Login |
-| Documents | Create, Get, Update content, Update metadata, Delete |
+| Auth | Register, Login, refresh, logout |
+| Documents | Create, Get, checkpoint (`PUT /docs/{id}/checkpoint`), metadata (`PATCH /docs/{id}/metadata`), Delete |
 | Members | Add, List, Update Role, Remove |
 | Invitations | Create, Accept, Decline, Get |
 | Versions | Save, Get, Restore |
 | Dashboard | `GET /dashboard` |
-| Collaboration | WebSocket (Hocuspocus), internal authorization endpoint |
+| Collaboration | WebSocket (Hocuspocus), `POST /internal/collaboration/authorize` (requires user bearer token and server secret) |
 
 `GET /dashboard` returns documents you own, recently updated documents you can access, documents shared with you, and pending invitations.
 
@@ -130,7 +131,7 @@ cd <repository-folder>
 
 ### 2. Configure environment variables
 
-Create the required `.env` files for the Go backend, frontend, and collaboration server. **Never commit `.env` files or secrets.**
+Create the required `.env` files for the Go backend, frontend, and collaboration server. **Never commit `.env` files or secrets.** Apply the refresh-token migration before starting the API.
 
 Configure the necessary values, including:
 
@@ -152,14 +153,19 @@ Configure the necessary values, including:
 
 The frontend also needs the Go API URL. 
 
-Refer to the respective `.env.example` files for the required variables.
+The collaboration server and Go API must share `COLLAB_INTERNAL_SECRET`. The browser never receives this secret. The Go API and collaboration server must also share `SECRET_KEY`. Set `FRONTEND_ORIGIN` to the exact browser origin and `COOKIE_SECURE=true` when serving over HTTPS. The frontend uses `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_COLLAB_URL`.
 -->
 
 ### 3. Set up the database
 
 Create a PostgreSQL database and configure its connection details.
 
-Run the database migrations using Atlas.
+From `backend/`, refresh the migration checksum and apply the migrations with Atlas:
+
+```bash
+atlas migrate hash --dir file://migrations
+atlas migrate apply --env local
+```
 
 ### 4. Start the services
 
@@ -194,13 +200,15 @@ Register an account, create a document, and invite other users to collaborate in
 
 If the browser runs on a different machine, bind Hocuspocus to a reachable interface and set `NEXT_PUBLIC_COLLAB_URL` to a public `wss://` URL.
 
-<!-- ## Testing
+## Tests
 
 ```bash
-go test ./... -race -cover
+cd backend && go test ./...
+cd collaboration-server && npm run build
+cd frontend && npm run build
 ```
 
-Load and correctness test scripts live in `tests/` (see [Test Results](#test-results)). -->
+The current unit tests cover refresh-token entropy and hashing plus the collaboration service-secret check. Database-backed tests should cover rotation and replay, authorization changes, and OCC conflicts.
 
 <!-- ### Test Results -->
 <!-- 
